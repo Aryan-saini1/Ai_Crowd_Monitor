@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Crowd Monitor - Advanced Crowd & Safety Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <h1>AI Crowd Monitor</h1>
+            </div>
+            <p class="subtitle">Advanced Crowd & Safety Detection</p>
+            <div class="status-badge" id="connectionStatus">
+                <i class="fas fa-circle"></i> Connected
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel - Video Upload & Preview -->
+            <div class="left-panel">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-upload"></i>
+                        <h2>UPLOAD VIDEO FILE</h2>
+                    </div>
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="videoInput" accept="video/*" hidden>
+                        <div class="upload-placeholder">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <p>Click to upload or drag and drop</p>
+                            <span>Supported: MP4, AVI, MOV, MKV (Max 500MB)</span>
+                        </div>
+                        <video id="videoPreview" controls style="display: none;"></video>
+                    </div>
+                    <div class="video-info" id="videoInfo" style="display: none;">
+                        <p><i class="fas fa-file-video"></i> <span id="fileName"></span></p>
+                        <p><i class="fas fa-clock"></i> <span id="fileSize"></span></p>
+                    </div>
+                </div>
+
+                <!-- Monitoring Controls -->
+                <div class="card monitoring-controls">
+                    <h3><i class="fas fa-sliders-h"></i> MONITORING CONTROLS</h3>
+                    <button class="btn btn-primary" id="startBtn" disabled>
+                        <i class="fas fa-play"></i> Start Monitoring
+                    </button>
+                    <button class="btn btn-danger" id="stopBtn" style="display: none;">
+                        <i class="fas fa-stop"></i> Stop Monitoring
+                    </button>
+                    <button class="btn btn-secondary" id="resetBtn">
+                        <i class="fas fa-redo"></i> Reset
+                    </button>
+                </div>
+
+                <!-- Live Alerts -->
+                <div class="card alerts-card">
+                    <div class="card-header">
+                        <i class="fas fa-bell"></i>
+                        <h3>LIVE ALERTS</h3>
+                    </div>
+                    <div class="alerts-content" id="alertsContent">
+                        <div class="no-alerts">
+                            <i class="fas fa-check-circle"></i>
+                            <p>No alerts - All clear!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Statistics & Results -->
+            <div class="right-panel">
+                <!-- Real-time Statistics -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon people">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <div class="stat-value" id="peopleCount">0</div>
+                        <div class="stat-label">PEOPLE</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon violations">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="stat-value" id="violationsCount">0</div>
+                        <div class="stat-label">VIOLATIONS</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon alerts">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                        <div class="stat-value" id="alertsCount">0</div>
+                        <div class="stat-label">ALERTS</div>
+                    </div>
+                </div>
+
+                <!-- System Status -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-info-circle"></i>
+                        <h3>SYSTEM STATUS</h3>
+                    </div>
+                    <div class="status-list">
+                        <div class="status-item">
+                            <span>Connection</span>
+                            <span class="status-value status-active">Active</span>
+                        </div>
+                        <div class="status-item">
+                            <span>WebSocket</span>
+                            <span class="status-value status-active" id="wsStatus">Connected</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Processing</span>
+                            <span class="status-value" id="processingStatus">Idle</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Model</span>
+                            <span class="status-value status-active">AI-v4.1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="card" id="progressCard" style="display: none;">
+                    <div class="card-header">
+                        <i class="fas fa-tasks"></i>
+                        <h3>PROCESSING PROGRESS</h3>
+                    </div>
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <div class="progress-text">
+                            <span id="progressPercent">0%</span>
+                            <span id="progressMessage">Waiting...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div class="card results-card" id="resultsCard" style="display: none;">
+                    <div class="card-header">
+                        <i class="fas fa-chart-line"></i>
+                        <h3>ANALYSIS RESULTS</h3>
+                        <button class="btn btn-success btn-sm" id="exportBtn">
+                            <i class="fas fa-download"></i> Export Report
+                        </button>
+                    </div>
+                    <div class="results-summary" id="resultsSummary"></div>
+                    <div class="results-gallery" id="resultsGallery"></div>
+                </div>
+
+                <!-- Actions -->
+                <div class="card">
+                    <h3><i class="fas fa-cog"></i> ACTIONS</h3>
+                    <div class="actions-grid">
+                        <button class="action-btn" id="alertSettingsBtn">
+                            <i class="fas fa-bell"></i>
+                            <span>Alert Settings</span>
+                        </button>
+                        <button class="action-btn" id="exportBtn2">
+                            <i class="fas fa-file-export"></i>
+                            <span>Export Report</span>
+                        </button>
+                        <button class="action-btn" id="heatmapBtn" disabled>
+                            <i class="fas fa-fire"></i>
+                            <span>Show Heatmap</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
