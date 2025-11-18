@@ -1,0 +1,31 @@
+============================================================
+LIVE CAMERA MONITORING SESSION REPORT
+============================================================
+
+Session Start: 2025-11-17T11:11:08.546665
+Session End: 2025-11-17T11:11:11.467890
+Duration: 0 minutes 2 seconds
+
+------------------------------------------------------------
+STATISTICS
+------------------------------------------------------------
+Frames Processed: 13
+Total People Detected: 95
+Maximum People Count: 9
+Average People Count: 7.31
+Total Violations: 28
+Total Alerts Generated: 13
+
+------------------------------------------------------------
+RECENT ALERTS (13 total)
+------------------------------------------------------------
+[2025-11-17T11:11:09.566066] VIOLATION: 3 social distancing violations detected
+[2025-11-17T11:11:09.790045] VIOLATION: 3 social distancing violations detected
+[2025-11-17T11:11:09.988204] VIOLATION: 2 social distancing violations detected
+[2025-11-17T11:11:10.191283] VIOLATION: 3 social distancing violations detected
+[2025-11-17T11:11:10.387591] VIOLATION: 2 social distancing violations detected
+[2025-11-17T11:11:10.593422] VIOLATION: 2 social distancing violations detected
+[2025-11-17T11:11:10.798084] VIOLATION: 1 social distancing violations detected
+[2025-11-17T11:11:11.023205] VIOLATION: 2 social distancing violations detected
+[2025-11-17T11:11:11.222072] VIOLATION: 2 social distancing violations detected
+[2025-11-17T11:11:11.425558] VIOLATION: 1 social distancing violations detected

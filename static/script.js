@@ -1,5 +1,7 @@
 // Global state
 let statusCheckInterval = null;
+let cameraStatsInterval = null;
+let currentMode = 'video'; // 'video' or 'camera'
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
@@ -37,12 +39,38 @@ function initializeEventListeners() {
     // Control buttons
     document.getElementById('startBtn').addEventListener('click', startProcessing);
     document.getElementById('stopBtn').addEventListener('click', stopProcessing);
+    document.getElementById('startCameraBtn').addEventListener('click', startCamera);
+    document.getElementById('stopCameraBtn').addEventListener('click', stopCamera);
+    document.getElementById('exportLiveBtn').addEventListener('click', exportLiveReport);
     document.getElementById('resetBtn').addEventListener('click', resetApp);
     document.getElementById('exportBtn').addEventListener('click', exportResults);
     document.getElementById('exportBtn2').addEventListener('click', exportResults);
     
     // Action buttons
     document.getElementById('heatmapBtn').addEventListener('click', showHeatmap);
+}
+
+// Make switchMode global
+window.switchMode = function(mode) {
+    currentMode = mode;
+    
+    // Update button styles
+    document.getElementById('videoModeBtn').classList.toggle('active', mode === 'video');
+    document.getElementById('cameraModeBtn').classList.toggle('active', mode === 'camera');
+    
+    // Show/hide sections
+    document.getElementById('videoSection').style.display = mode === 'video' ? 'block' : 'none';
+    document.getElementById('cameraSection').style.display = mode === 'camera' ? 'block' : 'none';
+    
+    // Show/hide controls
+    document.getElementById('videoControls').style.display = mode === 'video' ? 'block' : 'none';
+    document.getElementById('cameraControls').style.display = mode === 'camera' ? 'block' : 'none';
+    
+    // Reset states
+    if (mode === 'camera') {
+        document.getElementById('resultsCard').style.display = 'none';
+        document.getElementById('progressCard').style.display = 'none';
+    }
 }
 
 function handleFileSelect(e) {
@@ -134,6 +162,11 @@ function stopProcessing() {
 
 function resetApp() {
     if (confirm('Are you sure you want to reset? All data will be cleared.')) {
+        // Stop camera if active
+        if (currentMode === 'camera') {
+            fetch('/api/camera/stop', { method: 'POST' }).catch(e => {});
+        }
+        
         fetch('/api/reset', {
             method: 'POST'
         })
@@ -144,6 +177,233 @@ function resetApp() {
             }
         });
     }
+}
+
+// ==================== LIVE CAMERA FUNCTIONS ====================
+
+function startCamera() {
+    const cameraIndex = parseInt(document.getElementById('cameraIndex').value) || 0;
+    
+    showToast('Starting camera...', 'info');
+    
+    fetch('/api/camera/start', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ camera_index: cameraIndex })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Camera started successfully!', 'success');
+            document.getElementById('startCameraBtn').style.display = 'none';
+            document.getElementById('stopCameraBtn').style.display = 'block';
+            document.getElementById('exportLiveBtn').style.display = 'block';
+            
+            // Show camera feed
+            const cameraFeed = document.getElementById('cameraFeed');
+            cameraFeed.src = '/api/camera/feed?' + new Date().getTime();
+            cameraFeed.style.display = 'block';
+            document.getElementById('cameraPlaceholder').style.display = 'none';
+            
+            // Start polling for stats
+            startCameraStatsPolling();
+        } else {
+            showToast(data.error || 'Failed to start camera', 'error');
+        }
+    })
+    .catch(error => {
+        showToast('Error: ' + error.message, 'error');
+    });
+}
+
+function stopCamera() {
+    fetch('/api/camera/stop', {
+        method: 'POST'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Camera stopped successfully!', 'success');
+            document.getElementById('startCameraBtn').style.display = 'block';
+            document.getElementById('stopCameraBtn').style.display = 'none';
+            
+            // Hide camera feed
+            const cameraFeed = document.getElementById('cameraFeed');
+            cameraFeed.style.display = 'none';
+            cameraFeed.src = '';
+            document.getElementById('cameraPlaceholder').style.display = 'flex';
+            
+            // Stop polling
+            stopCameraStatsPolling();
+            
+            // Display final report
+            if (data.report) {
+                displayLiveReport(data.report);
+            }
+        } else {
+            showToast(data.error || 'Failed to stop camera', 'error');
+        }
+    })
+    .catch(error => {
+        showToast('Error: ' + error.message, 'error');
+    });
+}
+
+function exportLiveReport() {
+    showToast('Generating report with visualizations...', 'info');
+    
+    fetch('/api/camera/export', {
+        method: 'POST'
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => {
+                throw new Error(err.error || 'Export failed');
+            });
+        }
+        return response.blob();
+    })
+    .then(blob => {
+        // Create download link
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0] + '_' + 
+                         new Date().toTimeString().split(' ')[0].replace(/:/g, '');
+        a.download = `live_camera_report_${timestamp}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        showToast('Report exported successfully!', 'success');
+    })
+    .catch(error => {
+        showToast('Export failed: ' + error.message, 'error');
+        console.error('Export error:', error);
+    });
+}
+
+function startCameraStatsPolling() {
+    if (cameraStatsInterval) {
+        clearInterval(cameraStatsInterval);
+    }
+    
+    cameraStatsInterval = setInterval(() => {
+        // Fetch stats
+        fetch('/api/camera/stats')
+            .then(response => response.json())
+            .then(data => {
+                if (data.active) {
+                    updateCameraStats(data);
+                }
+            })
+            .catch(error => console.error('Stats polling error:', error));
+        
+        // Fetch alerts
+        fetch('/api/camera/alerts')
+            .then(response => response.json())
+            .then(data => {
+                updateAlertsDisplay(data.alerts);
+            })
+            .catch(error => console.error('Alerts polling error:', error));
+    }, 1000); // Update every second
+}
+
+function stopCameraStatsPolling() {
+    if (cameraStatsInterval) {
+        clearInterval(cameraStatsInterval);
+        cameraStatsInterval = null;
+    }
+}
+
+function updateCameraStats(data) {
+    // Update stat cards
+    document.getElementById('peopleCount').textContent = data.stats.people_count || 0;
+    document.getElementById('violationsCount').textContent = data.stats.violations || 0;
+    document.getElementById('alertsCount').textContent = data.report_data.total_alerts || 0;
+    
+    // Update processing status
+    const processingStatus = document.getElementById('processingStatus');
+    processingStatus.textContent = 'Live Monitoring';
+    processingStatus.className = 'status-value status-active';
+    processingStatus.style.background = 'rgba(16, 185, 129, 0.2)';
+    processingStatus.style.color = 'var(--success)';
+}
+
+function updateAlertsDisplay(alerts) {
+    const alertsContent = document.getElementById('alertsContent');
+    
+    if (!alerts || alerts.length === 0) {
+        alertsContent.innerHTML = `
+            <div class="no-alerts">
+                <i class="fas fa-check-circle"></i>
+                <p>No alerts - All clear!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    // Show last 5 alerts
+    const recentAlerts = alerts.slice(-5).reverse();
+    alertsContent.innerHTML = recentAlerts.map(alert => {
+        const time = new Date(alert.timestamp).toLocaleTimeString();
+        const iconClass = alert.type === 'violation' ? 'fa-exclamation-triangle' : 'fa-users';
+        const colorClass = alert.type === 'violation' ? 'alert-danger' : 'alert-warning';
+        
+        return `
+            <div class="alert-item ${colorClass}">
+                <i class="fas ${iconClass}"></i>
+                <div class="alert-content">
+                    <div class="alert-message">${alert.message}</div>
+                    <div class="alert-time">${time}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function displayLiveReport(report) {
+    const resultsCard = document.getElementById('resultsCard');
+    const resultsSummary = document.getElementById('resultsSummary');
+    
+    resultsCard.style.display = 'block';
+    
+    const duration = report.session.duration_seconds 
+        ? Math.floor(report.session.duration_seconds / 60) + ' min ' + Math.floor(report.session.duration_seconds % 60) + ' sec'
+        : 'N/A';
+    
+    resultsSummary.innerHTML = `
+        <div class="result-stat">
+            <div class="result-stat-value">${duration}</div>
+            <div class="result-stat-label">Session Duration</div>
+        </div>
+        <div class="result-stat">
+            <div class="result-stat-value">${report.statistics.max_people || 0}</div>
+            <div class="result-stat-label">Max People</div>
+        </div>
+        <div class="result-stat">
+            <div class="result-stat-value">${report.statistics.average_people || 0}</div>
+            <div class="result-stat-label">Avg People</div>
+        </div>
+        <div class="result-stat">
+            <div class="result-stat-value">${report.statistics.total_violations || 0}</div>
+            <div class="result-stat-label">Total Violations</div>
+        </div>
+        <div class="result-stat">
+            <div class="result-stat-value">${report.statistics.total_alerts || 0}</div>
+            <div class="result-stat-label">Total Alerts</div>
+        </div>
+        <div class="result-stat">
+            <div class="result-stat-value">${report.statistics.frames_processed || 0}</div>
+            <div class="result-stat-label">Frames Processed</div>
+        </div>
+    `;
+    
+    // Hide gallery for live reports
+    document.getElementById('resultsGallery').innerHTML = '';
 }
 
 function exportResults() {

@@ -1,0 +1,18 @@
+============================================================
+LIVE CAMERA MONITORING SESSION REPORT
+============================================================
+
+Session Start: 2025-11-19T00:05:54.880867
+Session End: 2025-11-19T00:05:58.748943
+Duration: 0 minutes 3 seconds
+
+------------------------------------------------------------
+STATISTICS
+------------------------------------------------------------
+Frames Processed: 16
+Total People Detected: 16
+Maximum People Count: 1
+Average People Count: 1.0
+Total Violations: 0
+Total Alerts Generated: 0
+
