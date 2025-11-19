@@ -44,10 +44,6 @@ function initializeEventListeners() {
     document.getElementById('exportLiveBtn').addEventListener('click', exportLiveReport);
     document.getElementById('resetBtn').addEventListener('click', resetApp);
     document.getElementById('exportBtn').addEventListener('click', exportResults);
-    document.getElementById('exportBtn2').addEventListener('click', exportResults);
-    
-    // Action buttons
-    document.getElementById('heatmapBtn').addEventListener('click', showHeatmap);
 }
 
 // Make switchMode global
@@ -410,11 +406,6 @@ function exportResults() {
     window.location.href = '/api/export';
 }
 
-function showHeatmap() {
-    const heatmapUrl = '/api/results/heatmap.png';
-    window.open(heatmapUrl, '_blank');
-}
-
 function startStatusChecking() {
     statusCheckInterval = setInterval(checkStatus, 1000);
 }
@@ -484,12 +475,16 @@ function displayResults(results) {
     
     // Update stats
     if (results.summary) {
+        const violationAlerts = results.summary.frames_with_violations || 0;
+        const abnormalAlerts = results.summary.abnormal_activity_count || 0;
+        const alertCount = violationAlerts + (abnormalAlerts > 0 ? 1 : 0);
+        
         document.getElementById('peopleCount').textContent = results.summary.max_people || 0;
         document.getElementById('violationsCount').textContent = results.summary.total_violations || 0;
-        document.getElementById('alertsCount').textContent = results.summary.frames_with_violations || 0;
+        document.getElementById('alertsCount').textContent = alertCount;
         
         // Display summary
-        resultsSummary.innerHTML = `
+        let summaryHTML = `
             <div class="result-stat">
                 <div class="result-stat-value">${results.summary.total_frames || 0}</div>
                 <div class="result-stat-label">Total Frames</div>
@@ -507,6 +502,27 @@ function displayResults(results) {
                 <div class="result-stat-label">Violations</div>
             </div>
         `;
+        
+        // Add abnormal activity stat if present
+        if (results.summary.abnormal_activity_count !== undefined) {
+            summaryHTML += `
+                <div class="result-stat" style="border-left: 3px solid var(--warning);">
+                    <div class="result-stat-value" style="color: var(--warning);">${results.summary.abnormal_activity_count || 0}</div>
+                    <div class="result-stat-label">Abnormal Activities</div>
+                </div>
+                <div class="result-stat">
+                    <div class="result-stat-value" style="color: var(--warning);">${(results.summary.abnormal_percentage || 0).toFixed(1)}%</div>
+                    <div class="result-stat-label">Abnormal Rate</div>
+                </div>
+            `;
+        }
+        
+        resultsSummary.innerHTML = summaryHTML;
+    }
+    
+    // Display alerts if any
+    if (results.alerts && results.alerts.length > 0) {
+        displayVideoAlerts(results.alerts);
     }
     
     // Display result images
@@ -527,6 +543,49 @@ function displayResults(results) {
         
         document.getElementById('heatmapBtn').disabled = false;
     }
+}
+
+function displayVideoAlerts(alerts) {
+    const alertsContent = document.getElementById('alertsContent');
+    
+    if (alerts.length === 0) {
+        alertsContent.innerHTML = `
+            <div class="no-alerts">
+                <i class="fas fa-check-circle"></i>
+                <p>No alerts - All clear!</p>
+            </div>
+        `;
+        return;
+    }
+    
+    alertsContent.innerHTML = alerts.map(alert => {
+        const iconMap = {
+            'abnormal_activity': 'fa-exclamation-triangle',
+            'violation': 'fa-users',
+            'crowd': 'fa-users-slash'
+        };
+        
+        const colorMap = {
+            'high': 'var(--danger)',
+            'medium': 'var(--warning)',
+            'low': 'var(--info)'
+        };
+        
+        const icon = iconMap[alert.type] || 'fa-bell';
+        const color = colorMap[alert.severity] || 'var(--warning)';
+        
+        return `
+            <div class="alert-item" style="border-left: 3px solid ${color};">
+                <div class="alert-icon" style="color: ${color};">
+                    <i class="fas ${icon}"></i>
+                </div>
+                <div class="alert-content">
+                    <div class="alert-message">${alert.message}</div>
+                    <div class="alert-time">${alert.timestamp}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
 }
 
 function showToast(message, type = 'info') {

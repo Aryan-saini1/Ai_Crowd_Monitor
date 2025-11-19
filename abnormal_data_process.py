@@ -102,3 +102,34 @@ while df.skew()[0] > 7.5:
     plt.ylabel('Count')
     plt.savefig('processed_data/energy_distribution.png', dpi=150, bbox_inches='tight')
     print("Energy distribution saved to processed_data/energy_distribution.png")
+
+# Calculate acceptable energy threshold
+acceptable_threshold = int(df.Energy.mean() ** 1.05)
+
+# Count abnormal activities (energies exceeding the threshold)
+abnormal_count = sum(1 for e in energies if e > acceptable_threshold)
+total_measurements = len(energies)
+abnormal_percentage = (abnormal_count / total_measurements * 100) if total_measurements > 0 else 0
+
+print()
+print("="*50)
+print("ABNORMAL ACTIVITY ANALYSIS")
+print("="*50)
+print(f"Total movement measurements: {total_measurements}")
+print(f"Acceptable energy threshold: {acceptable_threshold}")
+print(f"Abnormal activities detected: {abnormal_count}")
+print(f"Abnormal activity rate: {abnormal_percentage:.2f}%")
+print("="*50)
+
+# Save results to JSON
+abnormal_results = {
+    'abnormal_activity_count': abnormal_count,
+    'total_energy_measurements': total_measurements,
+    'acceptable_energy_threshold': acceptable_threshold,
+    'abnormal_percentage': round(abnormal_percentage, 2)
+}
+
+with open('processed_data/abnormal_alerts.json', 'w') as f:
+    json.dump(abnormal_results, f, indent=2)
+
+print("Abnormal activity results saved to processed_data/abnormal_alerts.json")

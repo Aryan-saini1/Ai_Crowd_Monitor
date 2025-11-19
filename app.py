@@ -23,7 +23,8 @@ processing_state = {
     'progress': 0,
     'message': '',
     'current_video': None,
-    'results': None
+    'results': None,
+    'alerts': []  # Store alerts during processing
 }
 
 # Live camera state
@@ -134,6 +135,7 @@ def run_analysis():
         processing_state['progress'] = 0
         processing_state['message'] = 'Initializing analysis...'
         processing_state['results'] = None
+        processing_state['alerts'] = []  # Reset alerts for new processing
         
         # Update config.py with uploaded video path
         video_path = os.path.join(app.config['UPLOAD_FOLDER'], processing_state['current_video'])
@@ -226,7 +228,8 @@ def collect_results():
     """Collect analysis results"""
     results = {
         'summary': {},
-        'files': []
+        'files': [],
+        'alerts': []
     }
     
     # Read crowd data CSV
@@ -238,15 +241,60 @@ def collect_results():
                 human_counts = [int(line.split(',')[1]) for line in data_lines]
                 violations = [int(line.split(',')[2]) for line in data_lines]
                 
+                total_violations = sum(violations)
+                frames_with_violations = sum(1 for v in violations if v > 0)
+                max_violations_in_frame = max(violations) if violations else 0
+                
                 results['summary'] = {
                     'total_frames': len(data_lines),
                     'max_people': max(human_counts) if human_counts else 0,
                     'avg_people': sum(human_counts) / len(human_counts) if human_counts else 0,
-                    'total_violations': sum(violations),
-                    'frames_with_violations': sum(1 for v in violations if v > 0)
+                    'total_violations': total_violations,
+                    'frames_with_violations': frames_with_violations,
+                    'max_violations_in_frame': max_violations_in_frame
                 }
+                
+                # Generate alert if violations detected
+                if total_violations > 0:
+                    violation_percentage = (frames_with_violations / len(data_lines)) * 100 if data_lines else 0
+                    alert = {
+                        'timestamp': datetime.now().strftime('%H:%M:%S'),
+                        'type': 'violation',
+                        'message': f"Social distancing violations detected: {total_violations} total violations across {frames_with_violations} frames ({violation_percentage:.1f}%)",
+                        'severity': 'high' if violation_percentage > 30 else 'medium' if violation_percentage > 10 else 'low'
+                    }
+                    results['alerts'].append(alert)
+                    processing_state['alerts'].append(alert)
     except Exception as e:
         print(f"Error reading results: {e}")
+    
+    # Read abnormal activity data
+    try:
+        abnormal_file = 'processed_data/abnormal_alerts.json'
+        if os.path.exists(abnormal_file):
+            with open(abnormal_file, 'r') as f:
+                abnormal_data = json.load(f)
+                
+                results['summary']['abnormal_activity_count'] = abnormal_data.get('abnormal_activity_count', 0)
+                results['summary']['abnormal_percentage'] = abnormal_data.get('abnormal_percentage', 0)
+                results['summary']['acceptable_energy_threshold'] = abnormal_data.get('acceptable_energy_threshold', 0)
+                
+                # Generate alert if abnormal activity detected
+                if abnormal_data.get('abnormal_activity_count', 0) > 0:
+                    abnormal_count = abnormal_data.get('abnormal_activity_count', 0)
+                    abnormal_pct = abnormal_data.get('abnormal_percentage', 0)
+                    total_movements = abnormal_data.get('total_energy_measurements', 0)
+                    
+                    alert = {
+                        'timestamp': datetime.now().strftime('%H:%M:%S'),
+                        'type': 'abnormal_activity',
+                        'message': f"Abnormal movement detected: {abnormal_count} out of {total_movements} movements ({abnormal_pct:.1f}%) exceeded normal speed/energy levels",
+                        'severity': 'high' if abnormal_pct > 15 else 'medium'
+                    }
+                    results['alerts'].append(alert)
+                    processing_state['alerts'].append(alert)
+    except Exception as e:
+        print(f"Error reading abnormal activity data: {e}")
     
     # List available result files
     result_files = [
