@@ -2,7 +2,7 @@ import datetime
 
 # Video Path
 VIDEO_CONFIG = {
-	"VIDEO_CAP" : "uploads/20251118_234909_Screen_Recording_2025-11-16_at_6.27.08_PM.mov",
+	"VIDEO_CAP" : "uploads/20251119_110310_Screen_Recording_2025-11-16_at_6.27.08_PM.mov",
 	"IS_CAM" : False,
 	"CAM_APPROX_FPS": 3,
 	"HIGH_CAM": False,

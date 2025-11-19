@@ -665,7 +665,7 @@ def process_camera_feed():
                                 # Calculate distance
                                 distance = np.sqrt((cx1-cx2)**2 + (cy1-cy2)**2)
                                 
-                                if distance < 100:  # Violation threshold
+                                if distance < 500:  # Violation threshold
                                     violations += 1
                                     # Draw line between violators
                                     cv2.line(frame, (cx1, cy1), (cx2, cy2), (0, 0, 255), 2)
